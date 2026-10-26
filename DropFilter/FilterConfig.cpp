@@ -21,8 +21,27 @@ namespace FilterConfig {
             return ModsFolder() + L"DropFilter\\";
         }
 
-        std::wstring StatePath() {
+        std::wstring Character;
+
+        std::wstring SharedStatePath() {
             return ModsFolder() + L"DropFilter.txt";
+        }
+
+        std::wstring CharacterFolder() {
+            return ConfigFolder() + L"Characters\\";
+        }
+
+        std::wstring StatePath() {
+            return Character.empty() ? SharedStatePath() : CharacterFolder() + Character + L".txt";
+        }
+
+        std::wstring ProcessFile() {
+            wchar_t Temp[MAX_PATH]{};
+            GetTempPathW(MAX_PATH, Temp);
+            const std::wstring Folder = std::wstring(Temp) + L"NosBoost\\DropFilter\\";
+            CreateDirectoryW((std::wstring(Temp) + L"NosBoost").c_str(), nullptr);
+            CreateDirectoryW(Folder.c_str(), nullptr);
+            return Folder + L"character-" + std::to_wstring(GetCurrentProcessId()) + L".txt";
         }
 
         std::string ToUtf8(const std::wstring& Text) {
@@ -133,7 +152,30 @@ namespace FilterConfig {
         return Result;
     }
 
+    void SetCharacter(const std::wstring& Name) {
+        Character = IsValidName(Name) ? Name : L"";
+    }
+
+    bool HasCharacterState() {
+        return !Character.empty() && GetFileAttributesW(StatePath().c_str()) != INVALID_FILE_ATTRIBUTES;
+    }
+
+    std::wstring RememberedCharacter() {
+        std::ifstream File(ProcessFile(), std::ios::binary);
+        std::string Line;
+        std::getline(File, Line);
+        return FromUtf8(Line);
+    }
+
+    void RememberCharacter(const std::wstring& Name) {
+        WriteFile(ProcessFile(), ToUtf8(Name));
+    }
+
     void SaveState(const State& State) {
+        if (!Character.empty()) {
+            CreateDirectoryW(ConfigFolder().c_str(), nullptr);
+            CreateDirectoryW(CharacterFolder().c_str(), nullptr);
+        }
         std::ostringstream Out;
         Out << "# NosBoost DropFilter: what is active right now\n";
         Out << "enabled=" << (State.Enabled ? 1 : 0) << "\n";
@@ -144,7 +186,7 @@ namespace FilterConfig {
 
     State LoadState() {
         State Result;
-        ReadFile(StatePath(), Result.Current, [&](const std::string& Key, const std::string& Value) {
+        ReadFile(HasCharacterState() ? StatePath() : SharedStatePath(), Result.Current, [&](const std::string& Key, const std::string& Value) {
             if (Key == "enabled") Result.Enabled = Value != "0";
             else if (Key == "config") Result.ActiveConfig = FromUtf8(Value);
         });

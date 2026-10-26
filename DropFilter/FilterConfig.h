@@ -30,6 +30,11 @@ namespace FilterConfig {
     bool Save(const std::wstring& Name, const Config& Config);
     std::optional<Config> Load(const std::wstring& Name);
 
+    void SetCharacter(const std::wstring& Name);
+    bool HasCharacterState();
     void SaveState(const State& State);
     State LoadState();
+
+    std::wstring RememberedCharacter();
+    void RememberCharacter(const std::wstring& Name);
 }

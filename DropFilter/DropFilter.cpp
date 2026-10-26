@@ -16,6 +16,7 @@
 #include "GetPacket.h"
 #include "ThrowPacket.h"
 #include "CMapPacket.h"
+#include "CInfoPacket.h"
 #include "FilterConfig.h"
 #include "ItemCatalog.h"
 
@@ -76,6 +77,7 @@ namespace {
     std::unordered_set<int> FilterVnums;
     std::unordered_set<int> MapObjects;
     std::unordered_set<long> HiddenDrops;
+    std::unordered_set<long> DroppedItems;
     std::atomic<int> HiddenCount{0};
 
     enum class EntryState { Ok, Renamed, Missing };
@@ -118,31 +120,32 @@ namespace {
         for (const auto& Entry : Settings.Current.Entries) FilterVnums.insert(Entry.Vnum);
     }
 
-    bool HideAndRemember(const int Vnum, const long DropId) {
+    bool HideAndRemember(const int Vnum, const long DropId, const bool Dropped) {
         std::lock_guard Lock(FilterLock);
+        if (Dropped) DroppedItems.insert(DropId);
         if (!FilterEnabled) return false;
         const bool Listed = FilterVnums.contains(Vnum);
-        if (!Listed && MapObjects.contains(Vnum)) return false;
+        if (!Listed && MapObjects.contains(Vnum) && !DroppedItems.contains(DropId)) return false;
         const bool Hide = FilterMode == FilterConfig::Mode::Blacklist ? Listed : !Listed;
         if (Hide) HiddenDrops.insert(DropId);
         return Hide;
     }
 
     bool OnDrop(const Packet::DropPacket& Packet) {
-        if (!HideAndRemember(Packet.itemVNum, Packet.dropID)) return true;
+        if (!HideAndRemember(Packet.itemVNum, Packet.dropID, true)) return true;
         ++HiddenCount;
         return false;
     }
 
     bool OnThrow(const Packet::ThrowPacket& Packet) {
-        if (!HideAndRemember(Packet.itemVNum, Packet.dropID)) return true;
+        if (!HideAndRemember(Packet.itemVNum, Packet.dropID, true)) return true;
         ++HiddenCount;
         return false;
     }
 
     bool OnIn(const Packet::InPacket& Packet) {
         if (Packet.entityType != EntityType::Object) return true;
-        if (!HideAndRemember(Packet.entityVNum, Packet.entityID)) return true;
+        if (!HideAndRemember(Packet.entityVNum, Packet.entityID, false)) return true;
         ++HiddenCount;
         return false;
     }
@@ -155,12 +158,26 @@ namespace {
 
     bool OnPickUp(const Packet::GetPacket& Packet) {
         std::lock_guard Lock(FilterLock);
+        DroppedItems.erase(Packet.dropID);
         return HiddenDrops.erase(Packet.dropID) == 0;
+    }
+
+    std::mutex CharacterLock;
+    std::wstring ArrivedCharacter;
+
+    bool OnCharacter(const Packet::CInfoPacket& P) {
+        const int Size = MultiByteToWideChar(CP_ACP, 0, P.name.c_str(), static_cast<int>(P.name.size()), nullptr, 0);
+        std::wstring Name(Size, L'\0');
+        MultiByteToWideChar(CP_ACP, 0, P.name.c_str(), static_cast<int>(P.name.size()), Name.data(), Size);
+        std::lock_guard Lock(CharacterLock);
+        ArrivedCharacter = Name;
+        return true;
     }
 
     bool OnMapChange(const Packet::CMapPacket&) {
         std::lock_guard Lock(FilterLock);
         HiddenDrops.clear();
+        DroppedItems.clear();
         HiddenCount = 0;
         CatalogTried = false;
         return true;
@@ -597,8 +614,10 @@ extern "C" {
         ImGui::SetCurrentContext(Context);
         ImGui::SetAllocatorFunctions(AllocFunc, FreeFunc, AllocUserData);
         CachedHost = Host;
+        FilterConfig::SetCharacter(FilterConfig::RememberedCharacter());
         Settings = FilterConfig::LoadState();
         RebuildFilter();
+        Packet::SubscribePacket(Host, &OnCharacter);
         Packet::SubscribePacket(Host, &OnDrop);
         Packet::SubscribePacket(Host, &OnThrow);
         Packet::SubscribePacket(Host, &OnIn);
@@ -622,6 +641,23 @@ extern "C" {
         if (!tickContext.isPlayerLoaded) {
             Show(Window, false);
             return;
+        }
+
+        std::wstring Arrived;
+        {
+            std::lock_guard Lock(CharacterLock);
+            Arrived.swap(ArrivedCharacter);
+        }
+        if (!Arrived.empty() && Arrived != FilterConfig::RememberedCharacter()) {
+            FilterConfig::RememberCharacter(Arrived);
+            FilterConfig::SetCharacter(Arrived);
+            const bool Seen = FilterConfig::HasCharacterState();
+            Settings = FilterConfig::LoadState();
+            if (!Seen) FilterConfig::SaveState(Settings);
+            RebuildFilter();
+            Detach(Window);
+            ForgetWindow();
+            AttachedRoot = nullptr;
         }
 
         if (Root != AttachedRoot) {

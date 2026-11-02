@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <unordered_set>
@@ -79,6 +80,9 @@ namespace {
     std::unordered_set<int> MapObjects;
     std::unordered_set<long> HiddenDrops;
     std::unordered_set<long> DroppedItems;
+    constexpr uint64_t OwnDropMs = 3000;
+    std::atomic<uint64_t> PutAt{0};
+    std::unordered_set<long> OwnDrops;
     std::atomic<int> HiddenCount{0};
 
     enum class EntryState { Ok, Renamed, Missing };
@@ -124,7 +128,7 @@ namespace {
     bool HideAndRemember(const int Vnum, const long DropId, const bool Dropped) {
         std::lock_guard Lock(FilterLock);
         if (Dropped) DroppedItems.insert(DropId);
-        if (!FilterEnabled) return false;
+        if (!FilterEnabled || OwnDrops.contains(DropId)) return false;
         const bool Listed = FilterVnums.contains(Vnum);
         if (!Listed && MapObjects.contains(Vnum) && !DroppedItems.contains(DropId)) return false;
         const bool Hide = FilterMode == FilterConfig::Mode::Blacklist ? Listed : !Listed;
@@ -132,7 +136,18 @@ namespace {
         return Hide;
     }
 
+    void __cdecl OnRawPacket(const char* Packet, const bool IsSend) {
+        if (IsSend && std::strncmp(Packet, "put ", 4) == 0) PutAt = GetTickCount64();
+    }
+
     bool OnDrop(const Packet::DropPacket& Packet) {
+        if (Packet.ownerID <= 0 && PutAt && GetTickCount64() - PutAt < OwnDropMs) {
+            PutAt = 0;
+            std::lock_guard Lock(FilterLock);
+            OwnDrops.insert(Packet.dropID);
+            DroppedItems.insert(Packet.dropID);
+            return true;
+        }
         if (!HideAndRemember(Packet.itemVNum, Packet.dropID, true)) return true;
         ++HiddenCount;
         return false;
@@ -160,6 +175,7 @@ namespace {
     bool OnPickUp(const Packet::GetPacket& Packet) {
         std::lock_guard Lock(FilterLock);
         DroppedItems.erase(Packet.dropID);
+        OwnDrops.erase(Packet.dropID);
         return HiddenDrops.erase(Packet.dropID) == 0;
     }
 
@@ -179,6 +195,7 @@ namespace {
         std::lock_guard Lock(FilterLock);
         HiddenDrops.clear();
         DroppedItems.clear();
+        OwnDrops.clear();
         HiddenCount = 0;
         CatalogTried = false;
         return true;
@@ -633,9 +650,11 @@ extern "C" {
         Packet::SubscribePacket(Host, &OnOut);
         Packet::SubscribePacket(Host, &OnPickUp);
         Packet::SubscribePacket(Host, &OnMapChange);
+        Host->SetRawPacketObserver(&OnRawPacket);
     }
 
     __declspec(dllexport) void ModShutdown() {
+        if (CachedHost) CachedHost->SetRawPacketObserver(nullptr);
         Detach(Window);
         ForgetWindow();
         AttachedRoot = nullptr;

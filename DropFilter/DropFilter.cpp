@@ -2,6 +2,7 @@
 #include <windows.h>
 
 #include "ModContract.h"
+#include "ModPinsClient.h"
 #include "WidgetKit.h"
 #include "TLBSWidget.h"
 #include "TEWLabel.h"
@@ -608,12 +609,20 @@ extern "C" {
         return Requirements;
     }
 
-    __declspec(dllexport) void ModStartup(ImGuiContext* Context, const ImGuiMemAllocFunc AllocFunc,
-                                          const ImGuiMemFreeFunc FreeFunc, void* AllocUserData,
-                                          const ModHost* Host) {
+    __declspec(dllexport) void ModStart(ImGuiContext* Context, const ImGuiMemAllocFunc AllocFunc,
+                                        const ImGuiMemFreeFunc FreeFunc, void* AllocUserData,
+                                        const ModHost* Host, const uint32_t HostSize) {
         ImGui::SetCurrentContext(Context);
         ImGui::SetAllocatorFunctions(AllocFunc, FreeFunc, AllocUserData);
         CachedHost = Host;
+        {
+            HMODULE Self = nullptr;
+            GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCSTR>(&ModStart), &Self);
+            const HRSRC Found = FindResourceA(Self, "ICON", MAKEINTRESOURCEA(10));
+            const HGLOBAL Loaded = Found ? LoadResource(Self, Found) : nullptr;
+            if (const void* Png = Loaded ? LockResource(Loaded) : nullptr) Pins::SetIcon(Host, "DropFilter", 0, Png, SizeofResource(Self, Found));
+        }
         FilterConfig::SetCharacter(FilterConfig::RememberedCharacter());
         Settings = FilterConfig::LoadState();
         RebuildFilter();
@@ -701,7 +710,10 @@ extern "C" {
         }
     }
 
-    __declspec(dllexport) void ModTick(const TLBSWidget*, TickContext) {}
+    __declspec(dllexport) void ModTick(const TLBSWidget*, TickContext) {
+        Pins::SetLight(Pins::Green, FilterEnabled ? 160 : 0, FilterEnabled ? "Filter on" : nullptr);
+        Pins::Tick();
+    }
 
     __declspec(dllexport) void ModToggleMainWindow() {
         PendingToggle = true;

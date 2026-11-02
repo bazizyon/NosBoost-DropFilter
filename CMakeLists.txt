@@ -24,6 +24,7 @@ add_library(DropFilter SHARED
         DropFilter/DropFilter.cpp
         DropFilter/FilterConfig.cpp
         DropFilter/ItemCatalog.cpp
+        DropFilter/resources.rc
         WidgetKit/WidgetKit.cpp
         WidgetKit/Dropdown.cpp
         ${imgui_SOURCE_DIR}/imgui.cpp
@@ -34,6 +35,7 @@ add_library(DropFilter SHARED
 
 target_include_directories(DropFilter PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/assets
         ${CMAKE_CURRENT_SOURCE_DIR}/WidgetKit
         ${nosboost_sdk_SOURCE_DIR}/classes
         ${nosboost_sdk_SOURCE_DIR}/classes/enums

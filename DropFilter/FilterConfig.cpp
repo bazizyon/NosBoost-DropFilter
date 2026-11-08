@@ -3,6 +3,7 @@
 
 #include "FilterConfig.h"
 #include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include <sstream>
 
@@ -69,6 +70,10 @@ namespace FilterConfig {
             for (const Entry& Item : Config.Entries) {
                 Out << "item=" << Item.Vnum << "\t" << ToUtf8(Item.Name) << "\n";
             }
+            for (const Entry& Item : Config.Entries) {
+                const Rule& R = Item.ShowWhen;
+                if (R.Active()) Out << "rule=" << Item.Vnum << "\t" << R.Buff << "\t" << R.Minutes << "\t" << R.OrBuff << "\n";
+            }
         }
 
         bool WriteFile(const std::wstring& Path, const std::string& Text) {
@@ -103,6 +108,12 @@ namespace FilterConfig {
                     const bool Duplicate = std::any_of(Config.Entries.begin(), Config.Entries.end(),
                                                        [&](const Entry& Other) { return Other.Vnum == Item.Vnum; });
                     if (Item.Vnum > 0 && !Duplicate) Config.Entries.push_back(std::move(Item));
+                } else if (Key == "rule") {
+                    int Vnum = 0, Buff = 0, Minutes = 0, OrBuff = 0;
+                    if (sscanf_s(Value.c_str(), "%d %d %d %d", &Vnum, &Buff, &Minutes, &OrBuff) < 2) continue;
+                    for (Entry& Item : Config.Entries) {
+                        if (Item.Vnum == Vnum) Item.ShowWhen = {std::max(0, Buff), std::max(0, Minutes), std::max(0, OrBuff)};
+                    }
                 } else {
                     OnOther(Key, Value);
                 }

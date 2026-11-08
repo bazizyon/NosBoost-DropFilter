@@ -24,6 +24,9 @@ add_library(DropFilter SHARED
         DropFilter/DropFilter.cpp
         DropFilter/FilterConfig.cpp
         DropFilter/ItemCatalog.cpp
+        DropFilter/BuffCatalog.cpp
+        DropFilter/GameHint.cpp
+        DropFilter/GameCall.cpp
         DropFilter/resources.rc
         WidgetKit/WidgetKit.cpp
         WidgetKit/Dropdown.cpp

@@ -9,9 +9,18 @@ namespace FilterConfig {
         Whitelist,
     };
 
+    struct Rule {
+        int Buff = 0;
+        int Minutes = 0;
+        int OrBuff = 0;
+        bool Active() const { return Buff > 0 || OrBuff > 0; }
+        bool operator==(const Rule&) const = default;
+    };
+
     struct Entry {
         int Vnum = 0;
         std::wstring Name;
+        Rule ShowWhen;
     };
 
     struct Config {

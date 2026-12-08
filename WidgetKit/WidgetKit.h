@@ -55,6 +55,8 @@ namespace WidgetKit {
         int Selected() const { return SelectedIndex; }
         bool IsOpen() const { return Open; }
         void SetOpen(bool NowOpen);
+        void Close() { SetOpen(false); }
+        static void CloseAll();
         void Tick(const TickContext& Context);
 
     private:
@@ -73,9 +75,12 @@ namespace WidgetKit {
         int16_t IconOf(int Index) const;
         void ScrollBy(int Rows);
         bool IsCursorOverList(int32_t MouseX, int32_t MouseY) const;
+        bool PlacePopup();
 
         Desc Settings;
         TLBSWidget* Root = nullptr;
+        TLBSWidget* Popup = nullptr;
+        TLBSWidget* PopupHost = nullptr;
         TEWButtonWidget* Header = nullptr;
         TEWGraphicButtonWidget* Arrow = nullptr;
         EditBox Filter{};

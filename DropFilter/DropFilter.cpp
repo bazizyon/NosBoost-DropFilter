@@ -1,4 +1,6 @@
 #define NOMINMAX
+#include "TNTCItemDataList.h"
+#include "TNTHintWidget.h"
 #include <windows.h>
 
 #include "ModContract.h"
@@ -42,13 +44,14 @@ namespace {
         {TEWEditWidget::ClassName, TEWEditWidget::Version, TEWEditWidget::ExpectedSize},
         {TEWLabel::ClassName, TEWLabel::Version, TEWLabel::ExpectedSize},
         {TNTIconWidget::ClassName, TNTIconWidget::Version, TNTIconWidget::ExpectedSize},
+        {TNTCItemDataList::ClassName, TNTCItemDataList::Version, TNTCItemDataList::ExpectedSize},
+        {TNTHintWidget::ClassName, TNTHintWidget::Version, TNTHintWidget::ExpectedSize},
     };
 
     constexpr uint16_t WindowWidth = 300;
     constexpr uint16_t WindowHeight = 480;
     constexpr int16_t Pad = 14;
     constexpr int16_t ContentWidth = WindowWidth - 2 * Pad;
-    constexpr int16_t DropdownArrow = 17;
     constexpr int16_t TextNudge = -1;
     constexpr int16_t OptionsTop = 42;
     constexpr int16_t HintTop = 64;
@@ -910,7 +913,7 @@ namespace {
         WidgetKit::Dropdown::Desc OrDesc;
         OrDesc.X = RuleFieldX;
         OrDesc.Y = In(RuleOrTop);
-        OrDesc.Width = static_cast<int16_t>(WindowWidth - Pad - RuleFieldX - DropdownArrow);
+        OrDesc.Width = static_cast<int16_t>(WindowWidth - Pad - RuleFieldX);
         OrDesc.VisibleRows = 8;
         OrDesc.Placeholder = L"None";
         OrDesc.OnPick = &OnOrPicked;
@@ -984,7 +987,7 @@ namespace {
         WidgetKit::Dropdown::Desc PickerDesc;
         PickerDesc.X = Pad;
         PickerDesc.Y = In(PickerTop);
-        PickerDesc.Width = ContentWidth - DropdownArrow;
+        PickerDesc.Width = ContentWidth;
         PickerDesc.VisibleRows = 12;
         PickerDesc.Placeholder = L"+ Add item (type to search)";
         PickerDesc.ShowIcons = true;
@@ -995,7 +998,7 @@ namespace {
         WidgetKit::Dropdown::Desc ConfigDesc;
         ConfigDesc.X = Pad + 50;
         ConfigDesc.Y = LoadTop;
-        ConfigDesc.Width = ContentWidth - 50 - DropdownArrow;
+        ConfigDesc.Width = ContentWidth - 50;
         ConfigDesc.VisibleRows = 8;
         ConfigDesc.Placeholder = L"Load a saved config";
         ConfigDesc.OnPick = &OnConfigPicked;
@@ -1005,7 +1008,7 @@ namespace {
         WidgetKit::Dropdown::Desc ModeDesc;
         ModeDesc.X = Pad + 110;
         ModeDesc.Y = OptionsTop - 1;
-        ModeDesc.Width = 100;
+        ModeDesc.Width = 117;
         ModeDesc.VisibleRows = 2;
         ModeDesc.Filterable = false;
         ModeDesc.OnPick = &OnModePicked;
@@ -1129,6 +1132,7 @@ extern "C" {
         if (CachedHost) CachedHost->SetRawPacketObserver(nullptr);
         GameHint::Destroy();
         HintShown = false;
+        WidgetKit::Dropdown::CloseAll();
         Detach(Window);
         ForgetWindow();
         AttachedRoot = nullptr;
@@ -1141,6 +1145,7 @@ extern "C" {
         static WidgetKit::WindowRaiser Raiser;
         Raiser.Tick(Window, tickContext);
         if (!tickContext.isPlayerLoaded) {
+            WidgetKit::Dropdown::CloseAll();
             Show(Window, false);
             if (HintShown) GameHint::Hide();
             HintShown = false;
@@ -1159,12 +1164,14 @@ extern "C" {
             Settings = FilterConfig::LoadState();
             if (!Seen) FilterConfig::SaveState(Settings);
             RebuildFilter();
+            WidgetKit::Dropdown::CloseAll();
             Detach(Window);
             ForgetWindow();
             AttachedRoot = nullptr;
         }
 
         if (Root != AttachedRoot) {
+            WidgetKit::Dropdown::CloseAll();
             GameHint::Destroy();
             HintShown = false;
             ForgetWindow();
@@ -1197,15 +1204,15 @@ extern "C" {
             if (Open) Window->BubbleUp();
         }
         TickHints(Root, tickContext);
+        for (WidgetKit::Dropdown* Picker : {ItemPicker, ConfigPicker, ModePicker, BuffPicker, OrPicker}) {
+            if (Picker) Picker->Tick(tickContext);
+        }
         if (!Window->isVisible) return;
 
         const int Hidden = HiddenCount.load();
         if (Hidden != ShownHidden && HiddenLabel) {
             ShownHidden = Hidden;
             HiddenLabel->SetText(Hidden > 0 ? (std::to_wstring(Hidden) + L" hidden on this map").c_str() : L"");
-        }
-        for (WidgetKit::Dropdown* Picker : {ItemPicker, ConfigPicker, ModePicker, BuffPicker, OrPicker}) {
-            if (Picker) Picker->Tick(tickContext);
         }
         if (RulePage && RulePage->isVisible) {
             ReadMinutes();

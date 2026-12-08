@@ -5,19 +5,21 @@
 #include <algorithm>
 #include <cstring>
 #include <unordered_map>
+#include "GameClass.h"
+#include "TNTCItemDataList.h"
 
 namespace ItemCatalog {
     namespace {
         constexpr char ListClassName[] = "TNTCItemDataList";
-        constexpr uint32_t VmtSelfPtr = 0x4C;
-        constexpr uint32_t VmtClassName = 0x2C;
-        constexpr uint32_t ListItems = 0x04;
-        constexpr uint32_t ListCount = 0x08;
-        constexpr uint32_t RecordVnum = 0x30;
-        constexpr uint32_t RecordName = 0x38;
-        constexpr uint32_t RecordIcon = 0x4A;
-        constexpr uint32_t RecordInventory = 0x5C;
-        constexpr uint32_t RecordType = 0x5E;
+        constexpr uint32_t VmtSelfPtr = -GameClass::VmtSelf;
+        constexpr uint32_t VmtClassName = -GameClass::VmtClassName;
+        constexpr uint32_t ListItems = offsetof(TNTCItemDataList, list);
+        constexpr uint32_t ListCount = offsetof(TNTCItemDataList, count);
+        constexpr uint32_t RecordVnum = offsetof(NosItemDefinition, vnum);
+        constexpr uint32_t RecordName = offsetof(NosItemDefinition, name);
+        constexpr uint32_t RecordIcon = offsetof(NosItemDefinition, icon);
+        constexpr uint32_t RecordInventory = offsetof(NosItemDefinition, inventory);
+        constexpr uint32_t RecordType = offsetof(NosItemDefinition, equipSlot);
         constexpr uint16_t MainInventory = 1;
         constexpr uint16_t MapObjectType = 3;
         constexpr int MaxItems = 100000;

@@ -300,19 +300,18 @@ namespace WidgetKit {
                                   const int16_t IconId) {
         TNTIconWidget* Icon = Widget::Create<TNTIconWidget>(Host);
         if (!Icon) return nullptr;
-        auto* Raw = reinterpret_cast<uint8_t*>(Icon);
         Icon->keepTransparency = false;
         Icon->resized = true;
-        *reinterpret_cast<float*>(Raw + 0x90) = 1.0f;
+        Icon->scale = 1.0f;
         Icon->imageIf = 4;
-        Raw[0xAB] = 1;
-        Raw[0xAC] = 1;
-        Raw[0xAE] = 10;
-        Raw[0xD3] = 1;
+        Icon->animate = true;
+        Icon->ownIcon = 1;
+        Icon->frameDelay = 10;
+        Icon->drawsAlone = 1;
         Icon->isInteractable = false;
         Icon->color = Color(254, 255, 255, 255);
         delete Icon->image;
-        Icon->image = reinterpret_cast<IconProperties*>(new uint8_t[0x40]{});
+        Icon->image = reinterpret_cast<IconProperties*>(new uint8_t[sizeof(IconProperties) > 0x40 ? sizeof(IconProperties) : 0x40]{});
         Icon->rect = {X, Y, static_cast<int16_t>(X + Size), static_cast<int16_t>(Y + Size)};
         SetItemIcon(Icon, IconId);
         return Icon;
